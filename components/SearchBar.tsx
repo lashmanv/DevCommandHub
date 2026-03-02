@@ -3,28 +3,47 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSearch } from "@/hooks/useSearch";
+import { useDebounce } from "@/hooks/useDebounce";
+
+const DEBOUNCE_MS = 200;
+const MAX_RESULTS = 15;
+
+function toolSlug(tool: string) {
+  return tool.toLowerCase().replace(/\s+/g, "-");
+}
 
 export function SearchBar() {
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const router = useRouter();
-  const { results, commands } = useSearch(query);
 
-  const toolSlug = (tool: string) => tool.toLowerCase().replace(/\s+/g, "-");
+  const debouncedQuery = useDebounce(query, DEBOUNCE_MS);
+  const { results, commands } = useSearch(debouncedQuery);
+
+  const displayResults = results.slice(0, MAX_RESULTS);
+  const hasResults = displayResults.length > 0;
 
   const handleSelect = useCallback(
     (commandId: string, tool: string) => {
-      const slug = toolSlug(tool);
-      router.push(`/tool/${slug}?highlight=${commandId}`);
+      router.push(`/tool/${toolSlug(tool)}?highlight=${commandId}`);
       setQuery("");
       setIsOpen(false);
+      setHighlightedIndex(0);
       inputRef.current?.blur();
     },
     [router]
   );
 
+  // Reset highlight when results change
+  useEffect(() => {
+    setHighlightedIndex(0);
+  }, [debouncedQuery, displayResults.length]);
+
+  // Keyboard: / focus, Escape close, arrows + Enter in dropdown
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if (e.key === "/" && !["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName)) {
@@ -34,12 +53,38 @@ export function SearchBar() {
       }
       if (e.key === "Escape") {
         setIsOpen(false);
+        setHighlightedIndex(0);
         inputRef.current?.blur();
       }
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   }, []);
+
+  const handleKeyDown = useCallback(
+    (e: React.KeyboardEvent) => {
+      if (!isOpen || !query.trim()) return;
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setHighlightedIndex((i) => (i + 1) % displayResults.length);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setHighlightedIndex((i) => (i - 1 + displayResults.length) % displayResults.length);
+      } else if (e.key === "Enter" && hasResults) {
+        e.preventDefault();
+        const item = displayResults[highlightedIndex];
+        if (item) handleSelect(item.item.id, item.item.tool);
+      }
+    },
+    [isOpen, query, displayResults, highlightedIndex, hasResults, handleSelect]
+  );
+
+  // Scroll highlighted item into view
+  useEffect(() => {
+    if (!listRef.current || highlightedIndex >= displayResults.length) return;
+    const el = listRef.current.children[highlightedIndex] as HTMLElement;
+    el?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, [highlightedIndex, displayResults.length]);
 
   useEffect(() => {
     const handler = (e: MouseEvent) => {
@@ -54,73 +99,91 @@ export function SearchBar() {
   const showDropdown = isOpen && query.trim().length > 0;
 
   return (
-    <div ref={containerRef} className="sticky top-0 z-30 border-b border-surface-700 bg-surface-900/95 backdrop-blur supports-[backdrop-filter]:bg-surface-900/80">
-      <div className="px-4 py-3">
-        <div className="relative max-w-2xl">
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 pointer-events-none">
-            <SearchIcon className="w-5 h-5" />
-          </span>
-          <input
-            ref={inputRef}
-            type="search"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setIsOpen(true);
-            }}
-            onFocus={() => query && setIsOpen(true)}
-            placeholder='Search commands (e.g. "git merge conflict") — press / to focus'
-            className="w-full pl-10 pr-4 py-2.5 rounded-lg bg-surface-800 border border-surface-600 text-surface-100 placeholder-surface-500 focus:outline-none focus:ring-2 focus:ring-accent/50 focus:border-accent transition-colors"
-            aria-label="Search commands"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => {
-                setQuery("");
-                setIsOpen(false);
-                inputRef.current?.focus();
-              }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-surface-400 hover:text-surface-200 p-1 rounded"
-              aria-label="Clear search"
-            >
-              <ClearIcon className="w-4 h-4" />
-            </button>
-          )}
-          {showDropdown && (
-            <div className="absolute top-full left-0 right-0 mt-1 rounded-lg border border-surface-600 bg-surface-800 shadow-xl max-h-[70vh] overflow-y-auto animate-fade-in">
-              {commands.length === 0 ? (
-                <div className="p-4 text-surface-400 text-sm">Loading commands...</div>
-              ) : results.length === 0 ? (
-                <div className="p-4 text-surface-400 text-sm">No commands found.</div>
-              ) : (
-                <ul className="py-2">
-                  {results.slice(0, 15).map((item) => (
-                    <li key={item.item.id}>
-                      <button
-                        type="button"
-                        onClick={() => handleSelect(item.item.id, item.item.tool)}
-                        className="w-full text-left px-4 py-2.5 hover:bg-surface-700 flex flex-col gap-0.5 transition-colors"
-                      >
-                        <span className="font-mono text-sm text-accent">{item.item.command}</span>
-                        <span className="text-xs text-surface-400 truncate">{item.item.description}</span>
-                        <span className="text-xs text-surface-500">{item.item.tool} · {item.item.category}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+    <div ref={containerRef} className="relative w-full max-w-2xl">
+      <label htmlFor="global-search" className="sr-only">
+        Search commands
+      </label>
+      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-surface-400" aria-hidden>
+        <SearchIcon className="h-5 w-5" />
+      </span>
+      <input
+        id="global-search"
+        ref={inputRef}
+        type="search"
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setIsOpen(true);
+        }}
+        onFocus={() => query && setIsOpen(true)}
+        onKeyDown={handleKeyDown}
+        placeholder='Search commands (e.g. "git merge conflict") — press / to focus'
+        className="min-h-[44px] w-full rounded-lg border border-surface-600 bg-surface-800 pl-10 pr-10 py-2.5 text-surface-100 placeholder-surface-500 transition-colors focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/50"
+        aria-label="Search commands"
+        aria-autocomplete="list"
+        aria-controls={showDropdown ? "search-results" : undefined}
+        aria-expanded={showDropdown}
+        aria-activedescendant={showDropdown && hasResults ? `search-result-${highlightedIndex}` : undefined}
+      />
+      {query && (
+        <button
+          type="button"
+          onClick={() => {
+            setQuery("");
+            setIsOpen(false);
+            inputRef.current?.focus();
+          }}
+          className="absolute right-3 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-surface-400 hover:bg-surface-700 hover:text-surface-200 focus:outline-none focus:ring-2 focus:ring-accent/50"
+          aria-label="Clear search"
+        >
+          <ClearIcon className="h-4 w-4" />
+        </button>
+      )}
+      {showDropdown && (
+        <div
+          id="search-results"
+          role="listbox"
+          className="absolute top-full left-0 right-0 z-50 mt-1 max-h-[70vh] overflow-y-auto rounded-lg border border-surface-600 bg-surface-800 shadow-xl animate-fade-in"
+        >
+          {commands.length === 0 ? (
+            <div className="p-4 text-surface-400 text-sm" role="status">
+              Loading commands...
             </div>
+          ) : displayResults.length === 0 ? (
+            <div className="p-4 text-surface-400 text-sm" role="status">
+              No commands found.
+            </div>
+          ) : (
+            <ul ref={listRef} className="py-2">
+              {displayResults.map((item, index) => (
+                <li key={item.item.id} role="option" id={`search-result-${index}`} aria-selected={index === highlightedIndex}>
+                  <button
+                    type="button"
+                    onClick={() => handleSelect(item.item.id, item.item.tool)}
+                    onMouseEnter={() => setHighlightedIndex(index)}
+                    className={`w-full px-4 py-3 text-left transition-colors min-h-[44px] flex flex-col gap-0.5 justify-center ${
+                      index === highlightedIndex ? "bg-surface-700" : "hover:bg-surface-700"
+                    }`}
+                  >
+                    <span className="font-mono text-sm text-accent">{item.item.command}</span>
+                    <span className="text-xs text-surface-400 truncate">{item.item.description}</span>
+                    <span className="text-xs text-surface-500">
+                      {item.item.tool} · {item.item.category}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
         </div>
-      </div>
+      )}
     </div>
   );
 }
 
 function SearchIcon({ className }: { className?: string }) {
   return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
       <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
     </svg>
   );
@@ -128,7 +191,7 @@ function SearchIcon({ className }: { className?: string }) {
 
 function ClearIcon({ className }: { className?: string }) {
   return (
-    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+    <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden>
       <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
     </svg>
   );

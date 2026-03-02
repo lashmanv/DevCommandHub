@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getCommands, getCommandsByTool, getCategoriesForTool } from "@/lib/commands";
+import { fetchCommands, getCommandsByTool, getCategoriesForTool } from "@/lib/dataService";
 import { TOOLS } from "@/lib/types";
 import { Breadcrumb } from "@/components/Breadcrumb";
 import { CategorySection } from "@/components/CategorySection";
@@ -23,7 +23,7 @@ export default async function ToolPage({ params, searchParams }: PageProps) {
   const tool = slugToTool(slug);
   if (!tool) notFound();
 
-  const commands = await getCommands();
+  const commands = await fetchCommands();
   const toolCommands = getCommandsByTool(commands, tool);
   const categories = getCategoriesForTool(commands, tool);
 
@@ -39,7 +39,7 @@ export default async function ToolPage({ params, searchParams }: PageProps) {
   })).filter((g) => g.commands.length > 0);
 
   return (
-    <div className="p-6 max-w-4xl">
+    <div className="p-4 sm:p-6 max-w-4xl w-full min-w-0">
       <Breadcrumb
         items={[
           { label: "Home", href: "/" },

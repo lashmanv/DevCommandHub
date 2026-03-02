@@ -47,17 +47,17 @@ export function ToolPageClient({
 
   return (
     <>
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold text-surface-100">{tool}</h1>
+      <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <h1 className="text-xl sm:text-2xl font-bold text-surface-100">{tool}</h1>
         <ExpandCollapseAll expanded={expandAll} onToggle={() => setExpandAll((v) => (v === true ? false : true))} />
       </div>
-      <div className="mt-6" ref={highlightRef}>
+      <div className="mt-4 sm:mt-6" ref={highlightRef}>
         {allTags.length > 0 && (
           <div className="mb-4 flex flex-wrap items-center gap-2">
             <span className="text-sm text-surface-500">Filter by tag:</span>
             <Link
               href={pathname}
-              className={`px-2.5 py-1 rounded-md text-sm transition-colors ${
+              className={`min-h-[44px] min-w-[44px] inline-flex items-center px-3 py-2 rounded-md text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-accent/50 ${
                 !tag ? "bg-accent text-white" : "bg-surface-700 text-surface-300 hover:bg-surface-600"
               }`}
             >
@@ -67,7 +67,7 @@ export function ToolPageClient({
               <Link
                 key={t}
                 href={`${pathname}?tag=${encodeURIComponent(t)}`}
-                className={`px-2.5 py-1 rounded-md text-sm transition-colors ${
+                className={`min-h-[44px] min-w-[44px] inline-flex items-center px-3 py-2 rounded-md text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-accent/50 ${
                   tag === t ? "bg-accent text-white" : "bg-surface-700 text-surface-300 hover:bg-surface-600"
                 }`}
               >

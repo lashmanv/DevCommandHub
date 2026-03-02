@@ -1,22 +1,7 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { Breadcrumb } from "@/components/Breadcrumb";
-
-interface QuickFix {
-  id: string;
-  title: string;
-  tool: string;
-  problem: string;
-  whyItHappens: string;
-  steps: string[];
-  relatedCommands: string[];
-}
-
-async function getQuickFix(id: string): Promise<QuickFix | null> {
-  const data = await import("@/data/quick-fixes.json");
-  const fixes = data.fixes as QuickFix[];
-  return fixes.find((f) => f.id === id) ?? null;
-}
+import { fetchQuickFixes, getQuickFixById } from "@/lib/dataService";
 
 export default async function QuickFixPage({
   params,
@@ -24,13 +9,14 @@ export default async function QuickFixPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const fix = await getQuickFix(id);
+  const fixes = await fetchQuickFixes();
+  const fix = getQuickFixById(fixes, id);
   if (!fix) notFound();
 
   const toolSlug = fix.tool.toLowerCase().replace(/\s+/g, "-");
 
   return (
-    <div className="p-6 max-w-4xl">
+    <div className="p-4 sm:p-6 max-w-4xl w-full min-w-0">
       <Breadcrumb
         items={[
           { label: "Home", href: "/" },

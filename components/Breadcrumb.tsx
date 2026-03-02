@@ -16,7 +16,7 @@ export function Breadcrumb({ items }: BreadcrumbProps) {
         <span key={i} className="flex items-center gap-2">
           {i > 0 && <span className="text-surface-600">/</span>}
           {item.href ? (
-            <Link href={item.href} className="hover:text-accent transition-colors">
+            <Link href={item.href} className="hover:text-accent transition-colors focus:outline-none focus:ring-2 focus:ring-accent/50 focus:ring-offset-2 focus:ring-offset-surface-900 rounded px-0.5">
               {item.label}
             </Link>
           ) : (
