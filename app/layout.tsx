@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import "./globals.css";
-import { getCommands } from "@/lib/commands";
+import { fetchCommands } from "@/lib/dataService";
 import { CommandsProvider } from "@/contexts/CommandsContext";
-import { Sidebar } from "@/components/Sidebar";
-import { SearchBar } from "@/components/SearchBar";
+import { AppShell } from "../components/AppShell";
 
 export const metadata: Metadata = {
   title: "DevCommandHub - Developer Command Reference",
@@ -16,18 +15,12 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const commands = await getCommands();
+  const commands = await fetchCommands();
   return (
     <html lang="en" className="dark">
-      <body className="min-h-screen bg-surface-950 text-surface-100 antialiased">
+      <body className="min-h-screen bg-surface-950 text-surface-100 antialiased overflow-x-hidden">
         <CommandsProvider commands={commands}>
-          <div className="flex min-h-screen">
-            <Sidebar />
-            <main className="flex-1 flex flex-col min-w-0">
-              <SearchBar />
-              <div className="flex-1">{children}</div>
-            </main>
-          </div>
+          <AppShell>{children}</AppShell>
         </CommandsProvider>
       </body>
     </html>

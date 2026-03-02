@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback, memo } from "react";
 import type { Command } from "@/lib/types";
 import { highlightMatches } from "@/lib/search";
 
@@ -12,7 +12,7 @@ interface CommandCardProps {
   expanded?: boolean; // controlled from Expand all
 }
 
-export function CommandCard({
+function CommandCardInner({
   command,
   searchQuery = "",
   isHighlighted = false,
@@ -23,7 +23,6 @@ export function CommandCard({
   const [userOverride, setUserOverride] = useState<boolean | undefined>(undefined);
   const [copied, setCopied] = useState(false);
 
-  // When parent changes expand-all state, clear per-card override so Expand/Collapse all works again
   useEffect(() => {
     setUserOverride(undefined);
   }, [controlledExpanded]);
@@ -35,10 +34,13 @@ export function CommandCard({
         ? controlledExpanded
         : internalExpanded;
 
-  const highlight = (text: string) => {
-    if (!searchQuery.trim()) return text;
-    return highlightMatches(text, searchQuery);
-  };
+  const highlight = useCallback(
+    (text: string) => {
+      if (!searchQuery.trim()) return text;
+      return highlightMatches(text, searchQuery);
+    },
+    [searchQuery]
+  );
 
   const copyToClipboard = async (text: string) => {
     await navigator.clipboard.writeText(text);
@@ -57,14 +59,14 @@ export function CommandCard({
   return (
     <article
       id={command.id}
-      className={`rounded-xl border transition-all ${
+      className={`rounded-xl border transition-colors ${
         isHighlighted
           ? "border-accent bg-accent-muted/30 ring-2 ring-accent/30"
           : "border-surface-700 bg-surface-800/50 hover:border-surface-600"
       }`}
     >
       <header
-        className="flex items-start justify-between gap-3 p-4 cursor-pointer"
+        className="flex items-start justify-between gap-3 p-4 cursor-pointer min-h-[44px]"
         onClick={handleToggleExpand}
       >
         <div className="min-w-0 flex-1">
@@ -76,15 +78,16 @@ export function CommandCard({
             dangerouslySetInnerHTML={{ __html: highlight(command.description) }}
           />
         </div>
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1 shrink-0">
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               copyToClipboard(command.command);
             }}
-            className="p-2 rounded-lg text-surface-400 hover:text-surface-100 hover:bg-surface-700 transition-colors"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-surface-400 hover:text-surface-100 hover:bg-surface-700 transition-colors focus:outline-none focus:ring-2 focus:ring-accent/50"
             title="Copy command"
+            aria-label="Copy command"
           >
             {copied ? (
               <CheckIcon className="w-4 h-4 text-green-400" />
@@ -98,16 +101,18 @@ export function CommandCard({
               e.stopPropagation();
               handleToggleExpand();
             }}
-            className="p-2 rounded-lg text-surface-400 hover:text-surface-100 hover:bg-surface-700 transition-colors"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-lg text-surface-400 hover:text-surface-100 hover:bg-surface-700 transition-colors focus:outline-none focus:ring-2 focus:ring-accent/50"
             aria-expanded={expanded}
             aria-label={expanded ? "Collapse" : "Expand"}
           >
-            <ChevronIcon className={`w-4 h-4 transition-transform ${expanded ? "rotate-180" : ""}`} />
+            <ChevronIcon className={`w-4 h-4 transition-transform duration-200 ${expanded ? "rotate-180" : ""}`} />
           </button>
         </div>
       </header>
-      {expanded && (
-        <div className="px-4 pb-4 pt-0 space-y-4 animate-fade-in border-t border-surface-700/50 pt-4 mx-4">
+      <div
+        className={`animate-expand ${expanded ? "expanded" : "collapsed"} border-t border-surface-700/50`}
+      >
+        <div className="px-4 pb-4 pt-4 mx-4 space-y-4">
           <div>
             <h4 className="text-xs font-medium text-surface-500 uppercase tracking-wider mb-1">Syntax</h4>
             <code className="block text-sm text-surface-300 font-mono bg-surface-900 rounded-lg px-3 py-2 overflow-x-auto">
@@ -123,7 +128,7 @@ export function CommandCard({
                     <button
                       type="button"
                       onClick={() => copyToClipboard(ex)}
-                      className="block w-full text-left font-mono text-sm text-surface-300 bg-surface-900 rounded-lg px-3 py-2 hover:bg-surface-700 transition-colors"
+                      className="block w-full min-h-[44px] text-left font-mono text-sm text-surface-300 bg-surface-900 rounded-lg px-3 py-2.5 hover:bg-surface-700 transition-colors focus:outline-none focus:ring-2 focus:ring-accent/50"
                     >
                       {ex}
                     </button>
@@ -151,10 +156,13 @@ export function CommandCard({
             </div>
           )}
         </div>
-      )}
+      </div>
     </article>
   );
 }
+
+export const CommandCard = memo(CommandCardInner);
+CommandCard.displayName = "CommandCard";
 
 function CopyIcon({ className }: { className?: string }) {
   return (
