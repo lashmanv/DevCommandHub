@@ -1,0 +1,84 @@
+{
+  "fixes": [
+    {
+      "id": "git-merge-conflict",
+      "title": "Git merge conflict",
+      "tool": "Git",
+      "problem": "When merging or rebasing, Git reports merge conflicts and you see conflict markers in files (<<<<<<<, =======, >>>>>>>).",
+      "whyItHappens": "Two branches modified the same lines of the same file. Git cannot decide which version to keep automatically.",
+      "steps": [
+        "Open each conflicted file and look for conflict markers (<<<<<<<, =======, >>>>>>>).",
+        "Edit the file to keep the desired code and remove the markers.",
+        "Run: git add <file> for each resolved file.",
+        "Run: git status to confirm no more conflicts.",
+        "Complete the merge: git commit (merge) or git rebase --continue (rebase).",
+        "To abort instead: git merge --abort or git rebase --abort."
+      ],
+      "relatedCommands": ["git merge", "git merge --abort", "git status", "git diff", "git add", "git commit", "git rebase --continue"]
+    },
+    {
+      "id": "docker-container-not-starting",
+      "title": "Docker container not starting",
+      "tool": "Docker",
+      "problem": "A container exits immediately or fails to start; docker run or docker start does not keep the container running.",
+      "whyItHappens": "The main process inside the container exits (e.g. no foreground process), wrong user/permissions, missing env vars, port already in use, or invalid image/command.",
+      "steps": [
+        "Check why it exited: docker logs <container> (use container id/name from docker ps -a).",
+        "Run interactively to see errors: docker run -it <image> /bin/sh or docker run -it <image> bash.",
+        "Ensure the image has a long-running process (e.g. CMD that doesn't exit).",
+        "Check port conflicts: docker run -p 8080:80 ... and ensure host port 8080 is free.",
+        "Inspect the container: docker inspect <container> to see config and state.",
+        "Check resource limits and host connectivity if needed."
+      ],
+      "relatedCommands": ["docker run", "docker logs", "docker ps -a", "docker inspect", "docker start", "docker exec"]
+    },
+    {
+      "id": "kubernetes-pod-crashloopbackoff",
+      "title": "Kubernetes pod CrashLoopBackOff",
+      "tool": "Kubernetes",
+      "problem": "A pod is in CrashLoopBackOff state: the container starts, crashes, and Kubernetes keeps restarting it.",
+      "whyItHappens": "Application error, missing config/secret, failed readiness/liveness probe, OOM, or wrong command/args in the manifest.",
+      "steps": [
+        "Get pod name and namespace: kubectl get pods -n <namespace>.",
+        "Describe the pod: kubectl describe pod <pod> -n <namespace> to see events and state.",
+        "Check logs: kubectl logs <pod> -n <namespace> and kubectl logs <pod> -n <namespace> --previous for the last crashed instance.",
+        "Verify ConfigMaps/Secrets exist and are mounted correctly.",
+        "Check resource limits and adjust if OOMKilled.",
+        "Fix the application or image, then delete the pod to get a fresh one: kubectl delete pod <pod> -n <namespace>."
+      ],
+      "relatedCommands": ["kubectl get pods", "kubectl describe pod", "kubectl logs", "kubectl logs --previous", "kubectl delete pod", "kubectl get events"]
+    },
+    {
+      "id": "aws-access-denied",
+      "title": "AWS access denied",
+      "tool": "AWS CLI",
+      "problem": "AWS CLI or SDK returns 'Access Denied' or 'UnauthorizedOperation' when calling an API.",
+      "whyItHappens": "IAM user/role lacks required permissions, wrong credentials (profile/region), or resource-based policy denying access.",
+      "steps": [
+        "Confirm which identity is used: aws sts get-caller-identity.",
+        "Check profile and region: aws configure list; use --profile and --region if needed.",
+        "Ensure the IAM user/role has a policy allowing the action (e.g. s3:GetObject, ec2:DescribeInstances).",
+        "For S3, check bucket policy and object ACL in addition to IAM.",
+        "If using assumed role, ensure the role trust policy and permissions are correct.",
+        "Review CloudTrail (if available) for the exact error and denied action."
+      ],
+      "relatedCommands": ["aws sts get-caller-identity", "aws configure list", "aws configure", "aws iam get-user", "aws iam list-attached-user-policies"]
+    },
+    {
+      "id": "azure-login-issue",
+      "title": "Azure login issue",
+      "tool": "Azure CLI",
+      "problem": "az login fails or you get 'AADSTS' or authentication errors when using Azure CLI.",
+      "whyItHappens": "Expired or invalid credentials, wrong tenant, MFA/conditional access, or browser/device code flow issues.",
+      "steps": [
+        "Try interactive login: az login.",
+        "If using a specific tenant: az login --tenant <tenant-id>.",
+        "For device code (e.g. SSH): az login --use-device-code.",
+        "Clear cached credentials: az account clear, then az login again.",
+        "Check default subscription: az account show; set with az account set -s <subscription-id>.",
+        "Ensure Azure CLI is updated: az version (or install/upgrade per OS)."
+      ],
+      "relatedCommands": ["az login", "az login --tenant", "az login --use-device-code", "az account clear", "az account show", "az account set", "az account list"]
+    }
+  ]
+}
